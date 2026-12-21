@@ -1,6 +1,6 @@
 # JP-DTT MediaBridge
 
-**Current public baseline: v0.2.0-alpha24-r4**
+**Current public baseline: v0.2.0-alpha24-public**
 
 JP-DTT MediaBridge is a local-first media intelligence bridge for realtime ASR, translation, subtitle fusion, semantic corpus construction, adaptive language practice, and heterogeneous local compute.
 
@@ -128,4 +128,6 @@ This clean-room public repository keeps explicit real-environment validation gat
 
 ## License
 
-No open-source license has been selected for the repository yet. Until a license is explicitly added, normal copyright rules apply to this repository's original source code. Third-party tools and libraries used by the project retain their own licenses.
+The original source code in this repository is released under the [MIT License](LICENSE).
+
+Third-party libraries, external runtimes, tools and models used with JP-DTT MediaBridge retain their own licenses. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the dependency and attribution boundary.
