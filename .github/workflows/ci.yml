@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  JP_DTT_COMPUTE_TOKEN: ci-explicit-test-token
+
+jobs:
+  webbridge:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: jp-dtt-webbridge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: jp-dtt-webbridge/requirements.txt
+      - run: python -m pip install --upgrade pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - run: python -m compileall -q app tests
+
+  raw-compute-worker:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: jp-dtt-raw-compute-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: jp-dtt-raw-compute-server/requirements-worker.txt
+      - run: python -m pip install --upgrade pip
+      - run: pip install -r requirements-worker.txt
+      - run: python -m pytest -q
+      - run: python -m compileall -q .
+
+  javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check WebBridge JavaScript
+        run: node --check jp-dtt-webbridge/app/static/app.js
+      - name: Check Chromium extension JavaScript
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in browser-extension/*.js; do
+            node --check "$file"
+          done
+      - name: Validate Chromium manifest JSON
+        run: node -e "JSON.parse(require('fs').readFileSync('browser-extension/manifest.json','utf8'))"
