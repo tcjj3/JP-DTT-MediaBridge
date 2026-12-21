@@ -84,7 +84,6 @@ async def lifespan(app: FastAPI):
         with suppress(asyncio.CancelledError):
             await task
         await language_manager.close_all()
-        await manager.close_all()
         await app.state.speech_service.aclose()
         corpus_store.close()
 
