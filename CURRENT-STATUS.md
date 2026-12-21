@@ -1,6 +1,6 @@
 # JP-DTT MediaBridge · Current Status · v0.2.0-alpha24
 
-This file is the human-readable current capability ledger. Historical `README-v0.2.0-alphaN.md` files remain immutable historical snapshots; they are not the source of truth for the current release.
+This file is the human-readable current capability ledger and the source of truth for the current public release.
 
 Machine-readable current state:
 
@@ -126,8 +126,7 @@ Recommended order after alpha24 real-microphone validation:
 1. Visual input completion: frame capture, OCR/VLM providers, temporal tracking, bitmap subtitles.
 2. External-source completion: mpv reopen and system-audio adapters; stop at real-machine validation gates and request user testing.
 3. Advisor research persistence/replay.
-4. Broadcast/provider backlog.
-5. Large-scale/production indexes and analyzers.
+4. Large-scale/production indexes and analyzers.
 
 
 ## alpha23 practice completion
