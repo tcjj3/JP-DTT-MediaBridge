@@ -71,64 +71,61 @@ def make_app(tmp_path):
 
 
 def test_real_router_and_websocket_shadow_flow(tmp_path):
-    async def run():
-        app, manager, speech = make_app(tmp_path)
-        try:
-            with TestClient(app) as client:
-                created = client.post("/api/v1/media/sessions", json={
-                    "source": {"kind": "local_media", "id": "shadow-smoke", "label": "Shadow smoke"},
-                    "languages": {"source_mode": "fixed", "source_language": "en", "targets": ["ja"]},
-                    "pipelines": {"audio_speech": False, "subtitle_tracks": True, "visual_text": False},
-                })
-                assert created.status_code == 200, created.text
-                session_id = created.json()["session_id"]
-                configured = client.put(f"/api/v1/interpretation/sessions/{session_id}", json={
-                    "enabled": True,
-                    "target_language": "ja",
-                    "commit_policy": "semantic_phrase",
-                    "commit_delay_ms": 0,
-                    "semantic_min_source_chars": 4,
-                    "semantic_agreement_rounds": 3,
-                    "semantic_source_lookahead_chars": 6,
-                    "semantic_advisor_id": "builtin-heuristic-v1",
-                    "semantic_shadow_advisor_ids": ["builtin-trajectory-v1"],
-                })
-                assert configured.status_code == 200, configured.text
-        
-                with client.websocket_connect(f"/api/v1/media/sessions/{session_id}/events") as ws:
-                    # initial ready/snapshot frames
-                    ws.receive_json()
-                    ws.receive_json()
-                    assert client.post(f"/smoke/{session_id}/partial", json={"revision": 1, "text": "I went home"}).json()["accepted"]
-                    assert client.post(f"/smoke/{session_id}/partial", json={"revision": 2, "text": "I went home and then"}).json()["accepted"]
-                    # Shadow may allow here, but active heuristic needs a third round: no speech event is emitted by shadow.
-                    report = client.get(f"/api/v1/interpretation/sessions/{session_id}/shadow?limit=50")
-                    assert report.status_code == 200
-                    summary = report.json()["summary"]["builtin-trajectory-v1"]
-                    assert summary["accepted"] >= 1
-                    assert summary["validated"] == 0
-        
-                    assert client.post(f"/smoke/{session_id}/partial", json={"revision": 3, "text": "I went home and then slept"}).json()["accepted"]
-                    # Active advisor now publishes a real commit through the WebSocket.
-                    commit = None
-                    for _ in range(8):
-                        frame = ws.receive_json()
-                        if frame.get("type") == "media.speech.commit":
-                            commit = frame["commit"]
-                            break
-                    assert commit is not None
-                    assert commit["phrase"]["advisor"]["advisor_id"] == "builtin-heuristic-v1"
-        
-                    assert client.post(f"/smoke/{session_id}/final").json()["accepted"]
-                    report = client.get(f"/api/v1/interpretation/sessions/{session_id}/shadow?limit=100").json()
-                    summary = report["summary"]["builtin-trajectory-v1"]
-                    assert summary["validated"] == 1
-                    assert summary["would_diverge"] == 0
-                    assert summary["avg_lead_ms_vs_active"] is not None
-                    assert summary["avg_lead_ms_vs_active"] >= 0
-        
-        finally:
-            await manager.close_all()
-            await speech.aclose()
+    app, manager, speech = make_app(tmp_path)
+    with TestClient(app) as client:
+        created = client.post("/api/v1/media/sessions", json={
+            "source": {"kind": "local_media", "id": "shadow-smoke", "label": "Shadow smoke"},
+            "languages": {"source_mode": "fixed", "source_language": "en", "targets": ["ja"]},
+            "pipelines": {"audio_speech": False, "subtitle_tracks": True, "visual_text": False},
+        })
+        assert created.status_code == 200, created.text
+        session_id = created.json()["session_id"]
+        configured = client.put(f"/api/v1/interpretation/sessions/{session_id}", json={
+            "enabled": True,
+            "target_language": "ja",
+            "commit_policy": "semantic_phrase",
+            "commit_delay_ms": 0,
+            "semantic_min_source_chars": 4,
+            "semantic_agreement_rounds": 3,
+            "semantic_source_lookahead_chars": 6,
+            "semantic_advisor_id": "builtin-heuristic-v1",
+            "semantic_shadow_advisor_ids": ["builtin-trajectory-v1"],
+        })
+        assert configured.status_code == 200, configured.text
 
-    asyncio.run(run())
+        with client.websocket_connect(f"/api/v1/media/sessions/{session_id}/events") as ws:
+            ws.receive_json()
+            ws.receive_json()
+            assert client.post(f"/smoke/{session_id}/partial", json={"revision": 1, "text": "I went home"}).json()["accepted"]
+            assert client.post(f"/smoke/{session_id}/partial", json={"revision": 2, "text": "I went home and then"}).json()["accepted"]
+            report = client.get(f"/api/v1/interpretation/sessions/{session_id}/shadow?limit=50")
+            assert report.status_code == 200
+            summary = report.json()["summary"]["builtin-trajectory-v1"]
+            assert summary["accepted"] >= 1
+            assert summary["validated"] == 0
+
+            assert client.post(f"/smoke/{session_id}/partial", json={"revision": 3, "text": "I went home and then slept"}).json()["accepted"]
+            commit = None
+            for _ in range(8):
+                frame = ws.receive_json()
+                if frame.get("type") == "media.speech.commit":
+                    commit = frame["commit"]
+                    break
+            assert commit is not None
+            assert commit["phrase"]["advisor"]["advisor_id"] == "builtin-heuristic-v1"
+
+            assert client.post(f"/smoke/{session_id}/final").json()["accepted"]
+            report = client.get(f"/api/v1/interpretation/sessions/{session_id}/shadow?limit=100").json()
+            summary = report["summary"]["builtin-trajectory-v1"]
+            assert summary["validated"] == 1
+            assert summary["would_diverge"] == 0
+            assert summary["avg_lead_ms_vs_active"] is not None
+            assert summary["avg_lead_ms_vs_active"] >= 0
+
+        # The interpretation workers were created on TestClient's AnyIO loop.
+        # Close the media session through the real API while that loop is still alive.
+        closed = client.delete(f"/api/v1/media/sessions/{session_id}")
+        assert closed.status_code == 200, closed.text
+        assert closed.json()["status"] == "closed"
+
+    asyncio.run(speech.aclose())
