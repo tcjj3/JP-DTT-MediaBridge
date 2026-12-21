@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "JP-DTT MediaBridge Tab Capture",
+  "version": "0.2.0.22",
+  "description": "Capture audio and text from the active tab into MediaBridge, with durable corpus indexing and optional realtime translated speech with pluggable semantic commit advisors.",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "activeTab",
+    "offscreen",
+    "scripting",
+    "storage",
+    "tabCapture"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "service-worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "MediaBridge",
+    "default_popup": "popup.html"
+  },
+  "commands": {
+    "peek-original": {
+      "suggested_key": {
+        "default": "Alt+Shift+O"
+      },
+      "description": "Temporarily show original text"
+    },
+    "peek-translation": {
+      "suggested_key": {
+        "default": "Alt+Shift+T"
+      },
+      "description": "Temporarily show translation"
+    }
+  }
+}

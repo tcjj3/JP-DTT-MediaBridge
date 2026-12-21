@@ -1,0 +1,18 @@
+:root { font-family: system-ui,-apple-system,"Segoe UI",sans-serif; color-scheme: dark; }
+body { width: 330px; margin: 0; background: #111827; color: #f3f4f6; }
+main { padding: 14px; }
+h1 { margin: 0 0 6px; font-size: 20px; }
+.status { min-height: 20px; margin: 0 0 10px; color: #93c5fd; font-size: 12px; }
+label { display: grid; gap: 4px; margin: 8px 0; font-size: 12px; color: #d1d5db; }
+input,select,button { box-sizing: border-box; width: 100%; border: 1px solid #374151; border-radius: 8px; background: #1f2937; color: #f9fafb; padding: 8px; }
+button { cursor: pointer; }
+button.primary { background: #2563eb; border-color: #3b82f6; }
+.row { display: grid; grid-template-columns: 1fr 78px; gap: 8px; align-items: end; }
+.row button { margin-bottom: 8px; }
+.actions { display: grid; grid-template-columns: 1fr 90px; gap: 8px; margin-top: 12px; }
+.hint { color: #9ca3af; font-size: 11px; line-height: 1.45; }
+
+.pipeline-grid { display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; margin:8px 0; }
+.pipeline-grid label { display:flex; align-items:center; gap:6px; margin:0; }
+.pipeline-grid input[type="checkbox"] { width:auto; }
+.pipeline-grid label:last-child { grid-column:1 / -1; }

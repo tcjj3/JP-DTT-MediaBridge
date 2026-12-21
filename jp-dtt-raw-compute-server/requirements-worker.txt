@@ -1,0 +1,6 @@
+# Windows x64 / CPython 3.11-3.12 only.
+# Versions are pinned so pip can use published wheels and never fall back to
+# compiling NumPy or CTranslate2 dependencies through MinGW.
+numpy==1.26.4
+faster-whisper==1.2.1
+python-dotenv==1.1.1

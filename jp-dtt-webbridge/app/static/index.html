@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JP-DTT MediaBridge</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>JP-DTT MediaBridge</h1>
+      <p>v0.2.0-alpha24 · Universal Media Translation Core · Practice Capture / Assessment</p>
+    </div>
+    <div id="health" class="badge">检测中</div>
+  </header>
+
+  <main>
+    <aside>
+      <h2>媒体源</h2>
+      <button id="open-local" class="channel source-action" type="button">
+        <strong>打开本地媒体</strong>
+        <small>浏览器可播放的视频/音频；直接复用 Web Audio → ASR → 翻译链路</small>
+      </button>
+      <input id="local-file" type="file" accept="video/*,audio/*,.mkv,.m4v,.webm,.mp4,.mov,.mp3,.m4a,.wav,.ogg" hidden>
+      <button id="open-subtitle" class="channel source-action secondary-source" type="button">
+        <strong>加载外挂字幕</strong>
+        <small>SRT / WebVTT / ASS / SSA；按媒体时间轴送入同一 MediaTextUnit 翻译链路</small>
+      </button>
+      <input id="subtitle-file" type="file" accept=".srt,.vtt,.ass,.ssa,text/vtt,text/plain" hidden>
+      <div id="subtitle-source-note" class="source-note">
+        <strong>字幕轨</strong>
+        <small>尚未加载；可只翻译现成字幕而关闭语音识别。</small>
+      </div>
+      <div class="source-note">
+        <strong>浏览器标签页</strong>
+        <small>alpha2 已附带 <code>browser-extension/</code>：可捕获当前 Chromium 标签页音频并把字幕覆盖回原网页。</small>
+      </div>
+    </aside>
+
+    <section class="viewer">
+      <div class="video-wrap">
+        <video id="video" controls autoplay playsinline></video>
+        <div id="placeholder">打开本地媒体，或通过浏览器扩展连接媒体标签页</div>
+        <div id="live-pill" class="live-pill" hidden>LIVE</div>
+
+        <div id="caption-overlay" class="caption-overlay" hidden data-stability="final">
+          <div id="caption-language" class="caption-language"></div>
+          <div id="caption-original" class="caption-original"></div>
+          <div id="caption-translation" class="caption-translation"></div>
+        </div>
+      </div>
+
+      <div class="controls primary-controls">
+        <button id="pause-resume" disabled>暂停</button>
+        <button id="go-live" disabled>回到直播</button>
+        <button id="stop" disabled>停止</button>
+      </div>
+
+      <div class="timeshift-controls">
+        <strong>暂停时继续缓存</strong>
+        <span class="hint">
+          不设置人为时长上限；能保留多久由浏览器 MSE、可用内存、直播窗口和网络决定。
+          “继续”从暂停位置续播，“回到直播”跳到当前内容。
+        </span>
+      </div>
+
+      <div class="language-controls">
+        <label class="switch-label">
+          <input id="audio-pipeline-enabled" type="checkbox" checked>
+          <span>语音识别来源</span>
+        </label>
+        <label class="switch-label">
+          <input id="subtitle-pipeline-enabled" type="checkbox">
+          <span>字幕轨来源</span>
+        </label>
+        <label class="switch-label">
+          <input id="language-enabled" type="checkbox">
+          <span>字幕层总开关（后台持续处理）</span>
+        </label>
+        <label>
+          源语言
+          <select id="source-language">
+            <option value="auto" selected>自动检测</option>
+            <option value="auto_lock">自动检测后锁定</option>
+            <option value="ja">日语</option>
+            <option value="en">英语</option>
+            <option value="zh-Hans">简体中文</option>
+            <option value="zh-Hant">繁体中文</option>
+            <option value="ko">韩语</option>
+            <option value="th">泰语</option>
+            <option value="fr">法语</option>
+            <option value="de">德语</option>
+            <option value="es">西班牙语</option>
+          </select>
+        </label>
+        <label>
+          目标语言
+          <select id="target-language">
+            <option value="zh-Hans" selected>简体中文</option>
+            <option value="zh-Hant">繁体中文</option>
+            <option value="ja">日语</option>
+            <option value="en">英语</option>
+            <option value="ko">韩语</option>
+            <option value="th">泰语</option>
+            <option value="fr">法语</option>
+            <option value="de">德语</option>
+            <option value="es">西班牙语</option>
+          </select>
+        </label>
+        <label>
+          原文
+          <select id="original-visibility">
+            <option value="always" selected>常开</option>
+            <option value="peek">临时</option>
+            <option value="off">常关</option>
+          </select>
+        </label>
+        <button id="peek-original" type="button">临时看原文</button>
+        <label>
+          翻译
+          <select id="translation-visibility">
+            <option value="always">常开</option>
+            <option value="peek" selected>临时</option>
+            <option value="off">常关</option>
+          </select>
+        </label>
+        <button id="peek-translation" type="button">临时看翻译</button>
+        <label class="switch-label">
+          <input id="interpretation-enabled" type="checkbox">
+          <span>实时译文语音</span>
+        </label>
+        <label>
+          译文语音语言
+          <select id="interpretation-language">
+            <option value="zh-Hans" selected>简体中文</option>
+            <option value="zh-Hant">繁体中文</option>
+            <option value="ja">日语</option>
+            <option value="en">英语</option>
+            <option value="ko">韩语</option>
+            <option value="th">泰语</option>
+            <option value="fr">法语</option>
+            <option value="de">德语</option>
+            <option value="es">西班牙语</option>
+          </select>
+        </label>
+        <label>
+          同传提交策略
+          <select id="interpretation-policy">
+            <option value="final_translation">整句稳定（更稳）</option>
+            <option value="stable_phrase" selected>短语稳定（更低延迟）</option>
+            <option value="semantic_phrase">语义稳定（实验 / 更低延迟）</option>
+          </select>
+        </label>
+        <label>
+          Semantic Commit Advisor
+          <select id="interpretation-advisor">
+            <option value="builtin-heuristic-v1" selected>内建保守启发式</option>
+          </select>
+        </label>
+        <label>
+          Shadow Advisor（旁路评估）
+          <select id="interpretation-shadow-advisor">
+            <option value="" selected>关闭</option>
+            <option value="builtin-trajectory-v1">内建轨迹共识（实验）</option>
+          </select>
+        </label>
+        <label>
+          原声策略
+          <select id="interpretation-audio-mode">
+            <option value="duck" selected>译声时降低原声</option>
+            <option value="mute">译声时静音原声</option>
+            <option value="mix">原声与译声同时保留</option>
+          </select>
+        </label>
+        <label>
+          Corpus 索引
+          <select id="corpus-index-mode">
+            <option value="auto" selected>按来源自动</option>
+            <option value="library">全部持久保存</option>
+            <option value="session">仅当前会话</option>
+            <option value="selected">仅手动挑选</option>
+            <option value="off">不索引</option>
+          </select>
+        </label>
+        <button id="clear-captions" type="button">清空字幕</button>
+        <button id="interpretation-shadow-report" type="button">Shadow 指标</button>
+        <span id="language-status" class="hint">检测语言组件…</span>
+        <pre id="interpretation-shadow-summary" class="hint" hidden></pre>
+      </div>
+
+      <div class="corpus-controls">
+        <strong>Media Corpus · 媒体语料库</strong>
+        <input id="corpus-search" type="search" placeholder="搜索词汇 / 表达 / 任意语言译文">
+        <select id="corpus-search-mode" aria-label="语料检索模式">
+          <option value="auto">智能：字面 + 词形 + 读音</option>
+          <option value="literal">仅字面</option>
+          <option value="morphology">词形扩展</option>
+          <option value="reading">读音/假名</option>
+          <option value="semantic">语义概念（需 Embedding）</option>
+          <option value="hybrid">混合：精确 + 语义</option>
+        </select>
+        <button id="corpus-search-button" type="button">搜索现场</button>
+        <button id="refresh-corpus" type="button">刷新媒体库</button>
+        <button id="promote-current-corpus" type="button">永久保存当前语料</button>
+        <button id="corpus-graph-build" type="button">构建/刷新表达图谱</button>
+        <button id="corpus-phrase-build" type="button">挖掘/刷新短语构式</button>
+        <button id="corpus-phrase-graph-build" type="button">构建/刷新短语语义图</button>
+        <span id="corpus-status" class="hint">本地媒体默认持久索引；网页/直播默认仅当前会话索引，可按来源策略调整。</span>
+      </div>
+
+      <details id="corpus-workspace">
+        <summary>Media Corpus · 按视频浏览 / 跨视频检索</summary>
+        <div id="corpus-media-list" class="corpus-media-list">尚未加载媒体语料库。</div>
+        <div id="corpus-results" class="corpus-results"></div>
+      </details>
+
+      <details id="corpus-graph-workspace">
+        <summary>Expression Graph · 语义邻接 / 保守概念簇</summary>
+        <p id="corpus-graph-status" class="hint">图谱需要配置 Semantic Embedding Provider；构建后只影响浏览与学习，不修改原始 Corpus/Fusion。</p>
+        <div id="corpus-graph-clusters" class="corpus-graph-clusters"></div>
+      </details>
+
+      <details id="corpus-phrase-workspace">
+        <summary>Phrase / Construction · 真实语料短语与构式</summary>
+        <div class="phrase-controls">
+          <input id="corpus-phrase-search" type="search" placeholder="筛选已挖掘短语 / 构式">
+          <select id="corpus-phrase-kind" aria-label="短语类型">
+            <option value="">全部类型</option>
+            <option value="grammar">语法构式提示</option>
+            <option value="expression">表达提示</option>
+            <option value="repeated_fragment">重复片段</option>
+          </select>
+          <button id="corpus-phrase-search-button" type="button">筛选</button>
+        </div>
+        <p id="corpus-phrase-status" class="hint">短语挖掘属于检索/学习层：重复片段来自真实 Corpus 共现，构式提示来自可插拔 Extractor；都不会改写原始媒体证据。</p>
+        <div id="corpus-phrase-list" class="corpus-phrase-list"></div>
+      </details>
+
+      <details id="corpus-phrase-graph-workspace">
+        <summary>Phrase Semantic Graph · 构式级语义邻接 / 保守概念簇</summary>
+        <p id="corpus-phrase-graph-status" class="hint">先挖掘 PhraseNode，再用同一个 Semantic Embedding Provider 建立短语级邻边与保守 Cluster；只用于检索/学习，不修改原始 Corpus。</p>
+        <div id="corpus-phrase-graph-clusters" class="corpus-graph-clusters"></div>
+      </details>
+
+      <div class="practice-controls">
+        <strong>自然语句练习库</strong>
+        <button id="save-practice" type="button">保存当前练习</button>
+        <button id="practice-current" type="button">保存并练当前内容</button>
+        <button id="refresh-practice" type="button">刷新练习库</button>
+        <button id="practice-review-queue" type="button">今日复习</button>
+        <button id="resume-from-practice" type="button" disabled>继续原视频</button>
+        <span id="practice-status" class="hint">ASR、字幕轨、DOM 字幕与画面文字都可保存为练习证据。</span>
+      </div>
+
+      <details id="practice-workspace">
+        <summary>Practice Workspace · 已保存的真实语料</summary>
+        <section id="practice-runner" class="practice-runner" hidden>
+          <header>
+            <strong id="practice-runner-title">Practice Runner</strong>
+            <button id="practice-runner-close" type="button">关闭</button>
+          </header>
+          <div class="practice-runner-config">
+            <label>
+              配方
+              <select id="practice-recipe"></select>
+            </label>
+            <label>
+              Prompt 语言
+              <select id="practice-prompt-language"></select>
+            </label>
+            <label>
+              Answer 语言
+              <select id="practice-answer-language"></select>
+            </label>
+            <label>
+              Calibration 语言
+              <select id="practice-calibration-language"></select>
+            </label>
+            <label>
+              Prompt 呈现
+              <select id="practice-prompt-renderer">
+                <option value="text">文字</option>
+                <option value="speech">语音</option>
+                <option value="export">导出</option>
+              </select>
+            </label>
+            <label>
+              Answer 呈现
+              <select id="practice-answer-renderer">
+                <option value="text">文字</option>
+                <option value="speech">语音</option>
+                <option value="export">导出</option>
+              </select>
+            </label>
+            <label>
+              Calibration 呈现
+              <select id="practice-calibration-renderer">
+                <option value="text">文字</option>
+                <option value="speech">语音</option>
+                <option value="export">导出</option>
+              </select>
+            </label>
+            <button id="practice-run-start" type="button">开始这一轮</button>
+          </div>
+          <p id="practice-runner-hint" class="hint">语言槽与 Renderer 独立；同一 PracticeItem 可以动态变成不同练习。</p>
+          <div id="practice-run-output" class="practice-run-output"></div>
+          <label class="practice-response">
+            我的回答 / 还原 / 听写
+            <textarea id="practice-response-text" rows="3" placeholder="可选：输入你的答案，完成这一轮时会保存到练习历史。"></textarea>
+          </label>
+          <div class="practice-learner-audio">
+            <strong>语音回答 · alpha24</strong>
+            <button id="practice-record-start" type="button">开始录音回答</button>
+            <button id="practice-record-stop" type="button" disabled>停止并转写</button>
+            <button id="practice-auto-complete" type="button" disabled>按自动评分完成</button>
+            <span id="practice-record-status" class="hint">自动分数衡量 ASR 转写与目标答案的一致度，不等于发音/口音/韵律评分。</span>
+            <div id="practice-assessment-result" class="hint"></div>
+          </div>
+          <div id="practice-run-actions" class="practice-actions" hidden>
+            <button type="button" data-practice-score="0" data-practice-outcome="incorrect">不对</button>
+            <button type="button" data-practice-score="0.5" data-practice-outcome="partial">部分正确</button>
+            <button type="button" data-practice-score="1" data-practice-outcome="correct">正确</button>
+            <button id="practice-run-abandon" type="button">放弃本轮</button>
+          </div>
+        </section>
+        <div id="practice-list" class="practice-list">尚未加载练习库。</div>
+      </details>
+
+      <div class="status-grid">
+        <div><span>当前媒体</span><strong id="current-channel">未选择</strong></div>
+        <div><span>状态</span><strong id="status">待机</strong></div>
+        <div><span>时移</span><strong id="timeshift">—</strong></div>
+        <div><span>缓冲</span><strong id="buffer-status">—</strong></div>
+      </div>
+
+      <details>
+        <summary>媒体调试信息</summary>
+        <pre id="debug">尚未打开媒体。</pre>
+      </details>
+
+      <details>
+        <summary>语言调试信息</summary>
+        <pre id="language-debug">尚未启用语言辅助。</pre>
+      </details>
+
+      <details id="current-status-workspace">
+        <summary>Current Status · 当前能力账本 / 验证边界</summary>
+        <p class="hint">这里只描述当前版本：已实现、实验性、预留，以及必须在真实设备/模型环境中验证的能力。历史 README 保留各版本当时的事实。</p>
+        <button id="refresh-current-status" type="button">刷新状态</button>
+        <div id="current-status-list" class="corpus-results">尚未加载当前能力账本。</div>
+      </details>
+
+      <div class="notice">
+        当前同传已支持三级提交策略：整句 final、显式分句 stable phrase、以及实验性的 semantic phrase；Semantic Commit Advisor 可插拔，并可用 Shadow Advisor 旁路评估延迟与 final 翻案率。
+        commit 发布前统一检查 epoch、revision、active 状态、Fusion preferred 与 Advisor 证据；seek/reset 会取消待播 commit。原声支持 mix / duck / mute，ASR 音频 tap 不受 ducking 影响。
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/subtitle-parser.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

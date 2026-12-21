@@ -1,0 +1,5 @@
+# Basic multilingual ASR + OpenAI-compatible translation support.
+# The large-v3-turbo CTranslate2 model is downloaded on first use into
+# JP_DTT_ASR_MODEL_ROOT.
+faster-whisper>=1.1,<2
+opencc-python-reimplemented>=0.1.7,<1

@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Local configuration / secrets
+.env
+.env.*
+!.env.example
+
+# Runtime state and generated media/model data
+models/
+*.sqlite
+*.sqlite3
+*.db
+*.wav
+*.pcm
+*.gguf
+*.bin
+*.safetensors
+
+# Logs / temporary files
+*.log
+*.tmp
+*.part
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,2 @@
+# Optional. Installation/build details depend on the local CUDA toolchain.
+llama-cpp-python>=0.3
