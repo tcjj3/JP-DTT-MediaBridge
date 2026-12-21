@@ -109,16 +109,21 @@ def test_corpus_promote_router_uses_current_association_and_keeps_selected_polic
         await manager.ingest_media_text(session.session_id, unit, translate=False)
         return session
 
-    session = asyncio.run(prepare())
-    with TestClient(app) as client:
-        response = client.post("/api/v1/corpus/promote", json={"session_id": session.session_id, "unit_id": "router-selected"})
-        assert response.status_code == 200, response.text
-        body = response.json()
-        assert body["retention"] == "library"
-        assert body["session_index_mode"] == "selected"
-        assert body["record"]["metadata"]["retention"] == "library"
-    asyncio.run(manager.close_all())
-    corpus.close()
+    async def run():
+        session = await prepare()
+        try:
+            with TestClient(app) as client:
+                response = client.post("/api/v1/corpus/promote", json={"session_id": session.session_id, "unit_id": "router-selected"})
+                assert response.status_code == 200, response.text
+                body = response.json()
+                assert body["retention"] == "library"
+                assert body["session_index_mode"] == "selected"
+                assert body["record"]["metadata"]["retention"] == "library"
+        finally:
+            await manager.close_all()
+            corpus.close()
+
+    asyncio.run(run())
 
 
 def test_practice_export_renderer_and_download_endpoint(tmp_path):
@@ -133,50 +138,54 @@ def test_practice_export_renderer_and_download_endpoint(tmp_path):
         await manager.ingest_media_text(session.session_id, unit, translate=False)
         return await store.create_from_session(session, unit_id=unit.unit_id)
 
-    practice = PracticeStore(tmp_path / "practice.json")
-    manager = LanguageSessionManager(Settings())
-    item = asyncio.run(prepare(practice, manager))
-    runner = PracticeRunner(practice)
+    async def run():
+        practice = PracticeStore(tmp_path / "practice.json")
+        manager = LanguageSessionManager(Settings())
+        item = await prepare(practice, manager)
+        runner = PracticeRunner(practice)
 
-    app = FastAPI()
-    app.state.practice_store = practice
-    app.state.practice_runner = runner
-    app.state.language_manager = manager
-    app.include_router(practice_router)
+        app = FastAPI()
+        app.state.practice_store = practice
+        app.state.practice_runner = runner
+        app.state.language_manager = manager
+        app.include_router(practice_router)
 
-    with TestClient(app) as client:
-        started = client.post(
-            f"/api/v1/practice/items/{item.practice_id}/runs",
-            json={
-                "recipe_id": "custom-export",
-                "custom_bindings": [
-                    {"renderer": "export", "language": "zh-Hans", "visibility": "always", "channel": "answer"}
-                ],
-            },
-        )
-        assert started.status_code == 200, started.text
-        binding = started.json()["run"]["resolved_bindings"][0]
-        assert binding["available"] is True
-        assert binding["renderer"] == "export"
-        assert binding["view"]["text"] == "比想象中简单"
-        assert binding["export"]["formats"] == ["txt", "json"]
+        try:
+            with TestClient(app) as client:
+                started = client.post(
+                    f"/api/v1/practice/items/{item.practice_id}/runs",
+                    json={
+                        "recipe_id": "custom-export",
+                        "custom_bindings": [
+                            {"renderer": "export", "language": "zh-Hans", "visibility": "always", "channel": "answer"}
+                        ],
+                    },
+                )
+                assert started.status_code == 200, started.text
+                binding = started.json()["run"]["resolved_bindings"][0]
+                assert binding["available"] is True
+                assert binding["renderer"] == "export"
+                assert binding["view"]["text"] == "比想象中简单"
+                assert binding["export"]["formats"] == ["txt", "json"]
 
-        txt = client.get(binding["export"]["endpoint"], params={"language": "zh-Hans", "format": "txt"})
-        assert txt.status_code == 200
-        assert txt.text == "比想象中简单\n"
-        assert "attachment" in txt.headers["content-disposition"]
+                txt = client.get(binding["export"]["endpoint"], params={"language": "zh-Hans", "format": "txt"})
+                assert txt.status_code == 200
+                assert txt.text == "比想象中简单\n"
+                assert "attachment" in txt.headers["content-disposition"]
 
-        js = client.get(binding["export"]["endpoint"], params={"language": "zh-Hans", "format": "json"})
-        assert js.status_code == 200
-        payload = js.json()
-        assert payload["selected_view"]["text"] == "比想象中简单"
-        assert payload["media_locator"]["temporal"]["start_ms"] == 1200
+                js = client.get(binding["export"]["endpoint"], params={"language": "zh-Hans", "format": "json"})
+                assert js.status_code == 200
+                payload = js.json()
+                assert payload["selected_view"]["text"] == "比想象中简单"
+                assert payload["media_locator"]["temporal"]["start_ms"] == 1200
 
-        contract = client.get("/api/v1/practice/render-contract").json()
-        assert "export" in contract["supported_renderers"]
-        assert "export" not in contract["reserved_renderers"]
+                contract = client.get("/api/v1/practice/render-contract").json()
+                assert "export" in contract["supported_renderers"]
+                assert "export" not in contract["reserved_renderers"]
+        finally:
+            await manager.close_all()
 
-    asyncio.run(manager.close_all())
+    asyncio.run(run())
 
 
 def test_current_capability_ledger_separates_implementation_from_validation(tmp_path):
