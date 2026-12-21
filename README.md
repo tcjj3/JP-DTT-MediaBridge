@@ -125,9 +125,6 @@ Five legacy provider/HLS-specific tests from the private development baseline ar
 
 This clean-room public repository keeps explicit real-environment validation gates. Implemented browser microphone, real Chromium tab behavior, Windows mpv named-pipe integration, concrete semantic/TTS providers and the target Windows shared-VRAM llama-server path are not represented as fully validated until tested in those environments. See [CURRENT-STATUS.md](CURRENT-STATUS.md).
 
-## Historical records
-
-The alpha1 -> alpha24-r4 README snapshots, changed-file manifests, package manifests, test records and hotfix notes are preserved under [`docs/history`](docs/history). They are historical evidence, not the current source of truth.
 
 ## License
 
